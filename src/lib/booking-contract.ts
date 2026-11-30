@@ -1,6 +1,8 @@
 import { jsPDF } from "jspdf";
 import { contractLogo } from "./contract-logo.ts";
-import { demoTerms, houseRules, houseRulesContact } from "./house-rules.ts";
+import { demoTerms, houseRules, houseRulesContact, rentalTerms } from "./house-rules.ts";
+
+export const mainStayContractAddress = "Résidence Al Assil Corporate, 10 Mohamed El Hansali, 3e étage, n° 48, Kénitra";
 
 export type ContractImage = { data: string | Uint8Array; width: number; height: number };
 
@@ -27,7 +29,7 @@ export async function readContractPhoto(file: File): Promise<ContractImage> {
 }
 
 export function createBookingContract({
-  bookingId, details, signedAt, recto, verso, signature, live = false,
+  bookingId, details, signedAt, recto, verso, signature, live = false, propertyAddress,
 }: {
   bookingId: string;
   details: string[];
@@ -36,6 +38,7 @@ export function createBookingContract({
   verso: ContractImage;
   signature: string | Uint8Array;
   live?: boolean;
+  propertyAddress?: string;
 }) {
   const pdf = new jsPDF();
   pdf.setProperties({ title: live ? "Contrat de séjour" : "Contrat de séjour — Démonstration" });
@@ -66,24 +69,42 @@ export function createBookingContract({
     pdf.setFontSize(size);
     const lines: string[] = pdf.splitTextToSize(text, 174);
     const lineHeight = size * 0.41;
-    if (y + (lines.length - 1) * lineHeight > 278) {
-      pdf.addPage();
-      y = 20;
+    for (const line of lines) {
+      if (y > 278) {
+        pdf.addPage();
+        y = 20;
+      }
+      pdf.text(line, 18, y);
+      y += lineHeight;
     }
-    pdf.text(lines, 18, y);
-    y += lines.length * lineHeight;
   }
 
-  writeParagraph(details.join("\n"), 10);
+  const bookingDetails = [...details];
+  if (propertyAddress) bookingDetails.splice(1, 0, `Adresse du logement : ${propertyAddress}`);
+  writeParagraph(bookingDetails.join("\n"), 10);
   y += 3;
   writeParagraph(live ? "Le séjour est confirmé après validation du logement par la conciergerie." : demoTerms, 10);
   y += 5;
-  writeParagraph("Conditions générales du séjour", 14, true);
-  y += 2;
-  for (const [index, rule] of houseRules.entries()) {
-    writeParagraph(`${index + 1}. ${rule.title}`, 10, true);
-    writeParagraph(rule.text, 10);
+  for (const [title, clauses] of [
+    ["Conditions de location temporaire", rentalTerms],
+    ["Annexe — Règlement intérieur", houseRules],
+  ] as const) {
+    if (y > 252) {
+      pdf.addPage();
+      y = 20;
+    }
+    writeParagraph(title, 14, true);
     y += 2;
+    for (const [index, clause] of clauses.entries()) {
+      if (y > 267) {
+        pdf.addPage();
+        y = 20;
+      }
+      writeParagraph(`${index + 1}. ${clause.title}`, 10, true);
+      writeParagraph(clause.text, 10);
+      y += 2;
+    }
+    y += 4;
   }
   writeParagraph(`Contact pour un besoin spécifique : ${houseRulesContact}`, 10);
 
@@ -108,7 +129,7 @@ export function createBookingContract({
   pdf.setFont("helvetica", "normal");
   pdf.setFontSize(10);
   const dateAndTime = signedAt.toLocaleString("fr-MA", { timeZone }).replace(/\s/g, " ");
-  pdf.text(`Règlement accepté et signé le ${dateAndTime}`, 18, 231);
+  pdf.text(`« Lu et approuvé » — signé le ${dateAndTime}`, 18, 231);
   pdf.addImage(signature, "PNG", 18, 239, 128, 40);
   return pdf;
 }

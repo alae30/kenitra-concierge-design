@@ -20,10 +20,8 @@ export default defineConfig(({ mode }) => ({
       name: "shared-site-footer",
       transformIndexHtml: {
         order: "pre",
-        handler(html, { filename }) {
-          const isArticle = path.dirname(filename) === path.resolve(__dirname, "blog");
-          const footer = readFileSync(path.resolve(__dirname, "src/site-footer.html"), "utf8")
-            .replaceAll("{{prefix}}", isArticle ? "../" : "./");
+        handler(html) {
+          const footer = readFileSync(path.resolve(__dirname, "src/site-footer.html"), "utf8");
           return html.replace("</body>", footer + "</body>");
         },
       },

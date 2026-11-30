@@ -12,6 +12,17 @@ it("opens the demo and calculates the price from arrival and departure", () => {
 
   const total = new Intl.NumberFormat("fr-MA", { style: "currency", currency: "MAD" }).format(1900);
   expect(screen.getByRole("status")).toHaveTextContent(`3 nuits · ${total.replace(/\s/g, " ")}`);
+  expect(screen.getByLabelText("Téléphone")).toBeRequired();
+  expect(screen.getByRole("button", { name: "Envoyer la demande" })).toBeEnabled();
+  expect(screen.queryByRole("button", { name: /télécharger/i })).not.toBeInTheDocument();
+  const guests = screen.getByRole("spinbutton", { name: "Voyageurs" });
+  expect(guests).toHaveAttribute("max", "4");
+  fireEvent.change(guests, { target: { value: "4" } });
+  for (const position of [2, 3, 4]) {
+    expect(screen.getByLabelText(`Nom complet du voyageur ${position}`)).toBeRequired();
+  }
+  fireEvent.change(guests, { target: { value: "1" } });
+  expect(screen.queryByLabelText("Nom complet du voyageur 2")).not.toBeInTheDocument();
   for (const side of ["recto", "verso"]) {
     const trigger = screen.getByRole("button", { name: `Ajouter le ${side}` });
     expect(trigger).toHaveAttribute("aria-expanded", "false");

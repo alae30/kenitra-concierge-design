@@ -1,5 +1,6 @@
 import { downloadDemoContract, type BookingStatus, type DemoBooking } from "./demo-bookings";
 import type { ContractImage } from "./booking-contract";
+import { houseRulesVersion } from "./house-rules";
 import { supabase } from "./supabase";
 
 export type LiveBooking = DemoBooking & { contractPath?: string };
@@ -35,21 +36,22 @@ export async function downloadLiveContract(booking: LiveBooking) {
   downloadDemoContract({ ...booking, contract: data });
 }
 
-export async function submitLiveBooking(booking: DemoBooking, propertyId: string, recto: ContractImage, verso: ContractImage, signature: string) {
+export async function submitLiveBooking(booking: DemoBooking, propertyId: string, recto: ContractImage, verso: ContractImage, signature: string, companions: string[]) {
   if (!supabase) throw new Error("Supabase indisponible");
   const body = new FormData();
   for (const [name, value] of Object.entries({
     id: booking.id, property: propertyId, firstName: booking.firstName, lastName: booking.lastName, phone: booking.phone, email: booking.email,
     arrival: booking.arrival, departure: booking.departure, guests: booking.guests,
-    amount: booking.amount, accepted: "yes",
+    amount: booking.amount, accepted: "yes", termsVersion: houseRulesVersion,
   })) body.append(name, String(value));
+  for (const companion of companions) body.append("companion", companion);
   for (const [name, value] of Object.entries({ recto: recto.data, verso: verso.data, signature })) {
     if (typeof value !== "string" || !value.startsWith("data:image/")) throw new Error("Image de contrat illisible.");
     body.append(name, await (await fetch(value)).blob(), name);
   }
   const anonJwt = import.meta.env.VITE_SUPABASE_FUNCTION_ANON_JWT;
   if (!anonJwt) throw new Error("La réception des réservations en ligne n’est pas encore activée.");
-  const { data, error } = await supabase.functions.invoke<Blob>("reservation-request", {
+  const { data, error } = await supabase.functions.invoke<{ success: boolean }>("reservation-request", {
     body,
     headers: { Authorization: `Bearer ${anonJwt}` },
   });
@@ -57,6 +59,5 @@ export async function submitLiveBooking(booking: DemoBooking, propertyId: string
     const result = await error.context?.json().catch(() => null);
     throw new Error(result?.error ?? "La réservation n’a pas pu être transmise. Réessaie dans un instant.");
   }
-  if (!(data instanceof Blob)) throw new Error("Contrat indisponible.");
-  return data;
+  if (!data?.success) throw new Error("La demande n’a pas pu être confirmée.");
 }

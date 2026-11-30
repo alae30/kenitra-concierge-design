@@ -1,12 +1,12 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Mail, MapPin, Menu, Phone, X } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, House, KeyRound, Mail, MapPin, Phone } from "lucide-react";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { houseRules, houseRulesContact } from "@/lib/house-rules";
+import { houseRules, houseRulesContact, rentalTerms } from "@/lib/house-rules";
 import { getPublishedProperties, rentalPhotoUrl, supabase, type RentalProperty } from "@/lib/supabase";
 import { BookingForm } from "@/components/BookingDialog";
 import ConciergeInquiry from "@/components/ConciergeInquiry";
 import PropertiesSection from "@/components/PropertiesSection";
-import brandMark from "@/assets/center-warm-stay.svg";
+import SiteHeader, { pages } from "@/components/SiteHeader";
 import studio from "@/assets/stays/studio.webp";
 import studioThumb from "@/assets/stays/studio-mini.webp";
 import salleEau from "@/assets/stays/salle-eau.webp";
@@ -40,81 +40,38 @@ const photos = [
   { src: cuisineSuspensions, thumb: cuisineSuspensionsThumb, label: "Vue d’ensemble de la cuisine" },
   { src: coinTele, thumb: coinTeleThumb, label: "Coin télé" },
 ];
-const pages = [
-  { file: "index.html", label: "Accueil" },
-  { file: "logement.html", label: "Logement principal" },
-  { file: "conciergerie.html", label: "Conciergerie" },
-  { file: "blog.html", label: "Blog" },
-  { file: "contact.html", label: "Contact" },
-];
-
-const homeArticles = [
-  {
-    slug: "location-journaliere-kenitra",
-    image: "ruelle-bleue-chefchaouen-480.webp",
-    title: "Location journalière à Kénitra, comment choisir son logement ?",
-    summary: "Comparez le prix total, le quartier et les conditions d’arrivée avant de réserver.",
-  },
-  {
-    slug: "studio-meuble-centre-ville-kenitra",
-    image: "porte-bab-al-soufara-rabat-480.webp",
-    title: "Studio meublé au centre-ville de Kénitra, que vérifier ?",
-    summary: "Vérifiez le trajet depuis la gare, les équipements et les horaires d’arrivée.",
-  },
-  {
-    slug: "week-end-kenitra-location-courte-duree",
-    image: "artisanat-essaouira-maroc-480.webp",
-    title: "Week-end à Kénitra, organiser une location courte durée",
-    summary: "Préparez votre séjour en ville et une sortie vers la plage de Mehdia.",
-  },
-];
-
 function Home() {
   return (
     <>
       <section className="home-hero">
         <div className="hero-copy">
-          <p className="eyebrow">Kénitra, Maroc</p>
-          <h1>Location courte durée à Kénitra, <em>comme chez soi.</em></h1>
-          <p className="intro">Séjournez dans notre studio meublé au centre-ville de Kénitra, avec cuisine ouverte, lit double et coin salon. Vous pouvez envoyer votre demande de réservation directement sur le site.</p>
-          <a className="stay-button" href="./logement.html">Découvrir le logement</a>
+          <p className="hero-location"><MapPin size={16} aria-hidden="true" /> Centre-ville de Kénitra, Maroc</p>
+          <h1>Un studio à Kénitra, <em>comme chez soi.</em></h1>
+          <p className="intro">Un studio meublé pour vos séjours de courte durée, avec cuisine ouverte, lit double et coin salon.</p>
+          <div className="hero-actions">
+            <a className="stay-button" href="./logement.html#reservation">Demander une réservation <ArrowRight size={18} aria-hidden="true" /></a>
+            <a className="hero-secondary" href="./logement.html">Voir le studio</a>
+          </div>
         </div>
         <figure className="hero-photo">
           <img src={studio} fetchPriority="high" decoding="async" alt="Vue du studio Center Warm Stay depuis la cuisine" />
-          <img className="hero-detail photo-frame" src={coinCafeThumb} decoding="async" alt="" />
           <figcaption>Center Warm Stay, Kénitra</figcaption>
         </figure>
       </section>
       <section className="home-links" aria-label="Réservation et conciergerie">
         <div>
-          <p className="eyebrow">Logement principal</p>
-          <h2>Center Warm Stay</h2>
+          <House className="home-service-icon" aria-hidden="true" />
+          <h2>Le studio Center Warm Stay</h2>
           <p>Studio avec cuisine ouverte, coin salon et espace nuit.</p>
           <a href="./logement.html#reservation">Réserver un séjour</a>
         </div>
         <div>
-          <p className="eyebrow">Autres logements</p>
+          <KeyRound className="home-service-icon" aria-hidden="true" />
           <h2>Conciergerie à Kénitra</h2>
           <p>Découvrez nos logements et notre service pour les propriétaires à Kénitra et dans sa région.</p>
           <a href="./conciergerie.html#proprietaires">Confier mon logement</a>
-          <a className="ml-4" href="./conciergerie.html">Voir les autres logements</a>
+          <a href="./conciergerie.html">Voir les autres logements</a>
         </div>
-      </section>
-      <section className="editorial-section home-editorial" aria-labelledby="home-guides-title">
-        <h2 id="home-guides-title">Nos guides pour séjourner à Kénitra</h2>
-        <div className="editorial-grid">
-          {homeArticles.map(({ slug, image, title, summary }) => (
-            <article className="stay-card editorial-card" key={slug}>
-              <a className="home-article-link" href={`./blog/${slug}.html`}>
-                <img className="editorial-thumb" src={`./images/blog/${image}`} alt=""
-                  width={480} height={300} loading="lazy" decoding="async" />
-                <h3>{title}</h3>
-              </a>
-              <p>{summary}</p>
-            </article>
-          ))}
-        </div>
-        <a className="stay-button mt-5" href="./blog.html">Voir tous les articles</a>
       </section>
     </>
   );
@@ -225,15 +182,6 @@ const residenceMapEmbed = "https://www.google.com/maps?cid=11764988462535068325&
 const contactEmail = "contact@centerwarmstay.com";
 const contactPhoneHref = `tel:${houseRulesContact.replace(/ /g, "")}`;
 
-function BrandLink() {
-  return (
-    <a className="stay-brand" href="./index.html" aria-label="Center Warm Stay — Accueil">
-      <img src={brandMark} alt="" width={58} height={52} />
-      <span className="stay-wordmark"><span>Center</span><small>Warm Stay</small></span>
-    </a>
-  );
-}
-
 function StayAddress() {
   return (
     <address className="not-italic">
@@ -295,11 +243,21 @@ function HouseRules() {
         <p className="eyebrow">Center Warm Stay · Kénitra</p>
         <h1>Règlement du logement</h1>
       </section>
-      <section className="booking-panel mb-12 max-w-3xl" aria-label="Conditions générales du séjour">
+      <section className="booking-panel mb-12 max-w-3xl" id="conditions-location" aria-label="Conditions de location et règlement intérieur">
+        <h2>Conditions de location temporaire</h2>
+        <ol className="list-decimal space-y-5 pl-6">
+          {rentalTerms.map((clause) => (
+            <li key={clause.title}>
+              <h3 className="mb-1 text-lg font-semibold">{clause.title}</h3>
+              <p>{clause.text}</p>
+            </li>
+          ))}
+        </ol>
+        <h2 className="mt-8">Annexe — Règlement intérieur</h2>
         <ol className="list-decimal space-y-5 pl-6">
           {houseRules.map((rule) => (
             <li key={rule.title}>
-              <h2 className="!mb-1 !text-xl">{rule.title}</h2>
+              <h3 className="mb-1 text-lg font-semibold">{rule.title}</h3>
               <p>{rule.text}</p>
             </li>
           ))}
@@ -311,10 +269,9 @@ function HouseRules() {
 }
 
 export default function App() {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuButton = useRef<HTMLButtonElement>(null);
   const [rentals, setRentals] = useState<RentalProperty[] | null>(null);
-  const filename = window.location.pathname.split("/").pop();
+  const route = window.location.pathname.split("/").filter(Boolean).pop() ?? "index";
+  const filename = route.endsWith(".html") ? route : `${route}.html`;
   const rulesPage = filename === "reglement.html";
   const dashboardPage = filename === "gestion.html";
   const page = pages.find(({ file }) => file === filename) ?? (rulesPage || dashboardPage ? undefined : pages[0]);
@@ -331,32 +288,7 @@ export default function App() {
 
   return (
     <TooltipProvider>
-      <header className="stay-header" onKeyDown={(event) => {
-        if (event.key === "Escape" && menuOpen) {
-          setMenuOpen(false);
-          menuButton.current?.focus();
-        }
-      }}>
-        <div className="stay-shell header-inner">
-          <BrandLink />
-          <button
-            className="stay-menu-toggle"
-            type="button"
-            ref={menuButton}
-            aria-controls="stay-navigation"
-            aria-expanded={menuOpen}
-            aria-label={menuOpen ? "Fermer le menu" : "Ouvrir le menu"}
-            onClick={() => setMenuOpen(!menuOpen)}
-          >
-            {menuOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
-          </button>
-          <nav id="stay-navigation" data-open={menuOpen} aria-label="Navigation principale">
-            {pages.map(({ file, label }) => (
-              <a key={file} href={`./${file}`} onClick={() => setMenuOpen(false)} aria-current={file === page?.file ? "page" : undefined}>{label}</a>
-            ))}
-          </nav>
-        </div>
-      </header>
+      <SiteHeader currentPage={page?.file} />
       <main className="stay-shell">
         {dashboardPage ? <Suspense fallback={<p>Chargement du tableau de bord…</p>}><AdminWorkspace /></Suspense> : rulesPage ? <HouseRules /> : page?.file === "logement.html" ? <MainStay rentals={rentals} /> : page?.file === "conciergerie.html" ? <Concierge rentals={rentals} /> : page?.file === "contact.html" ? <Contact /> : <Home />}
       </main>

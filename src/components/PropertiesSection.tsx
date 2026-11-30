@@ -8,7 +8,7 @@ export default function PropertiesSection({ rentals = null }: { rentals?: Rental
     location: property.location,
     price: Number(property.nightly_price_mad),
     weekendPrice: property.weekend_price_mad === null ? undefined : Number(property.weekend_price_mad),
-    guests: property.max_guests,
+    guests: Math.min(property.max_guests, 4),
     image: property.photos[0] ? rentalPhotoUrl(property.photos[0]) : "",
     description: property.description,
   }));

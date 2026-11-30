@@ -1,7 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.119.2";
 import { jsPDF } from "jspdf";
-import { createBookingContract } from "../../../src/lib/booking-contract.ts";
-import { houseRules, houseRulesVersion } from "../../../src/lib/house-rules.ts";
+import { createBookingContract, mainStayContractAddress } from "../../../src/lib/booking-contract.ts";
+import { bookingTermsText, houseRulesVersion } from "../../../src/lib/house-rules.ts";
 
 const origin = Deno.env.get("BOOKING_SITE_ORIGIN");
 const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -52,6 +52,7 @@ Deno.serve(async (request) => {
     const arrival = read("arrival");
     const departure = read("departure");
     const guests = Number(read("guests"));
+    const companions = data.getAll("companion").map((entry) => typeof entry === "string" ? entry.trim() : "");
     const firstName = read("firstName");
     const lastName = read("lastName");
     const phone = read("phone");
@@ -68,16 +69,20 @@ Deno.serve(async (request) => {
     const start = dateValue(arrival);
     const end = dateValue(departure);
     const nights = (end - start) / dayMillis;
+    if (read("termsVersion") !== houseRulesVersion) {
+      return reply(409, { error: "Les conditions de location ont changé. Recharge la page et relis-les avant de signer." });
+    }
     if (!uuid.test(id) || !uuid.test(propertyId) || !firstName || firstName.length > 100 || !lastName || lastName.length > 100 || email.length > 254 ||
       phone.length > 30 || !/^\+?[0-9 ().-]+$/.test(phone) || phoneDigits.length < 7 || phoneDigits.length > 15 ||
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !Number.isInteger(guests) || guests < 1 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !Number.isInteger(guests) || guests < 1 || guests > 4 ||
+      companions.length !== guests - 1 || companions.some((name) => !name || name.length > 100) ||
       arrival < today || !(nights >= 1 && nights <= 365) || read("accepted") !== "yes" ||
       !jpeg(recto) || !jpeg(verso) || !(signature instanceof File) ||
       signature.type !== "image/png" || signature.size < 25 || signature.size > 600_000) {
       return reply(400, { error: "Vérifie les dates, les coordonnées et le contrat." });
     }
     const { data: property, error: propertyError } = await client.from("rental_properties")
-      .select("title, nightly_price_mad, weekend_price_mad, max_guests").eq("id", propertyId).eq("published", true).maybeSingle();
+      .select("title, nightly_price_mad, weekend_price_mad, max_guests, featured").eq("id", propertyId).eq("published", true).maybeSingle();
     if (propertyError) return reply(503, { error: "Disponibilité momentanément indisponible." });
     if (!property || guests > property.max_guests) return reply(400, { error: "Logement indisponible ou capacité dépassée." });
     let amount = 0;
@@ -116,8 +121,10 @@ Deno.serve(async (request) => {
     const signedAt = new Date();
     const pdf = createBookingContract({
       bookingId: id,
+      propertyAddress: property.featured ? mainStayContractAddress : undefined,
       live: true,
-      details: [property.title, `Dates : du ${arrival} au ${departure}`, `Voyageurs : ${guests}`,
+      details: [property.title, `Dates : du ${arrival} au ${departure}`, `Voyageurs : ${guests}`, `Nombre de nuitées : ${nights}`,
+        ...companions.map((name, index) => `Voyageur ${index + 2} : ${name}`),
         `Montant du séjour : ${(amount / 100).toFixed(2)} MAD`, `Nom : ${lastName}`, `Prénom : ${firstName}`, `Téléphone : ${phone}`, `E-mail : ${email}`],
       signedAt,
       recto: photo(front), verso: photo(back), signature: signing,
@@ -130,15 +137,14 @@ Deno.serve(async (request) => {
       id, property_id: propertyId, arrival, departure, guests, guest_name: name, guest_email: email,
       guest_first_name: firstName, guest_last_name: lastName, guest_phone: phone,
       total_mad: amount / 100, terms_version: houseRulesVersion,
-      terms_text: houseRules.map(({ title, text }) => `${title}\n${text}`).join("\n\n"),
+      terms_text: bookingTermsText,
       signed_at: signedAt.toISOString(), contract_path: path,
     });
     if (insertError) {
       await client.storage.from("rental-agreements").remove([path]);
       return reply(503, { error: "La demande n’a pas pu être enregistrée." });
     }
-    headers.set("Content-Type", "application/octet-stream");
-    return new Response(contract, { status: 201, headers });
+    return reply(201, { success: true });
   } catch {
     return reply(400, { error: "La demande ou le contrat est illisible." });
   }

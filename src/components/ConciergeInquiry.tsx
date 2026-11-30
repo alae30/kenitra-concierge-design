@@ -24,7 +24,7 @@ export default function ConciergeInquiry() {
       const { error } = await supabase.from("concierge_inquiries").insert({
         full_name: read("nom"),
         email: read("email"),
-        phone: read("telephone") || null,
+        phone: read("telephone"),
         location: read("localisation"),
         property_type: read("type-logement"),
         message: read("message"),
@@ -50,7 +50,7 @@ export default function ConciergeInquiry() {
           <label hidden>Laissez ce champ vide <input name="bot-field" autoComplete="off" /></label>
           <label className="grid gap-2 text-sm">Nom complet<Input name="nom" autoComplete="name" required maxLength={100} /></label>
           <label className="grid gap-2 text-sm">Adresse e-mail<Input name="email" type="email" autoComplete="email" required maxLength={254} /></label>
-          <label className="grid gap-2 text-sm">Téléphone (facultatif)<Input name="telephone" type="tel" autoComplete="tel" maxLength={30} /></label>
+          <label className="grid gap-2 text-sm">Téléphone<Input name="telephone" type="tel" autoComplete="tel" required maxLength={30} /></label>
           <label className="grid gap-2 text-sm">Ville et quartier<Input name="localisation" required maxLength={120} placeholder="Ex. Kénitra, centre-ville" /></label>
           <label className="grid gap-2 text-sm">Type de logement
             <select name="type-logement" required defaultValue="" className="min-h-10 rounded-md border border-input bg-card px-3">

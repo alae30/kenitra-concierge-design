@@ -3,7 +3,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-import { downloadDemoContract, saveDemoBooking } from "@/lib/demo-bookings";
+import { saveDemoBooking } from "@/lib/demo-bookings";
 import { demoTerms } from "@/lib/house-rules";
 const dayMilliseconds = 86_400_000;
 const money = new Intl.NumberFormat("fr-MA", { style: "currency", currency: "MAD" });
@@ -58,7 +58,7 @@ function IdentityPhoto({ side }: { side: "Recto" | "Verso" }) {
         hidden onChange={(event) => selectPhoto(event, picker.current)} />
       <input ref={picker} name={name} type="file" accept="image/jpeg,image/png"
         hidden onChange={(event) => selectPhoto(event, camera.current)} />
-      <Button ref={trigger} type="button" className="h-auto min-h-11 bg-[#a34e37] text-white hover:bg-[#843b29]"
+      <Button ref={trigger} type="button" className="h-auto min-h-11"
         aria-expanded={choosing} aria-controls={choicesId} onClick={() => setChoosing(!choosing)}>
         {file ? "Remplacer" : "Ajouter"} le {name}
       </Button>
@@ -77,6 +77,8 @@ function IdentityPhoto({ side }: { side: "Recto" | "Verso" }) {
 
 export function BookingForm({ property }: { property: Property }) {
   const live = Boolean(property.id);
+  const maxGuests = Math.min(property.guests, 4);
+  const [guestCount, setGuestCount] = useState(1);
   const [arrival, setArrival] = useState("");
   const [departure, setDeparture] = useState("");
   const [signed, setSigned] = useState(false);
@@ -128,7 +130,7 @@ export function BookingForm({ property }: { property: Property }) {
     if (pointer.current === event.pointerId) pointer.current = null;
   }
 
-  async function download(event: FormEvent<HTMLFormElement>) {
+  async function sendRequest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (generating || submitted) return;
     if (!signed || !canvas.current || !total || arrival < today) {
@@ -142,6 +144,13 @@ export function BookingForm({ property }: { property: Property }) {
     const digits = phone.replace(/\D/g, "");
     if (!firstName || !lastName || !/^\+?[0-9 ().-]+$/.test(phone) || digits.length < 7 || digits.length > 15) {
       setStatus("Renseigne ton nom, ton prénom et un numéro de téléphone valide.");
+      return;
+    }
+    const guests = Number(data.get("guests"));
+    const companions = data.getAll("companion").map((name) => String(name).trim());
+    if (!Number.isInteger(guests) || guests < 1 || guests > maxGuests ||
+        companions.length !== guests - 1 || companions.some((name) => !name || name.length > 100)) {
+      setStatus("Vérifie le nombre de voyageurs et renseigne le nom complet de chaque accompagnant.");
       return;
     }
     const recto = data.getAll("recto").find((entry): entry is File => entry instanceof File && entry.size > 0);
@@ -166,7 +175,7 @@ export function BookingForm({ property }: { property: Property }) {
         email: String(data.get("email")).trim(),
         arrival,
         departure,
-        guests: Number(data.get("guests")),
+        guests,
         amount,
         status: "pending" as const,
         createdAt: new Date().toISOString(),
@@ -174,8 +183,7 @@ export function BookingForm({ property }: { property: Property }) {
       if (property.id) {
         const { submitLiveBooking } = await import("@/lib/live-bookings");
         try {
-          const contract = await submitLiveBooking(booking, property.id, frontImage, backImage, signature);
-          downloadDemoContract({ ...booking, contract });
+          await submitLiveBooking(booking, property.id, frontImage, backImage, signature, companions);
           setStatus("Demande envoyée. Le séjour reste en attente de confirmation.");
           setSubmitted(true);
         } catch (error) {
@@ -187,8 +195,10 @@ export function BookingForm({ property }: { property: Property }) {
         bookingId: booking.id,
         details: [
           property.title,
+          `Nombre de nuitées : ${nights}`,
           `Dates : du ${arrival} au ${departure}`,
-          `Voyageurs : ${data.get("guests")}`,
+          `Voyageurs : ${guests}`,
+          ...companions.map((name, index) => `Voyageur ${index + 2} : ${name}`),
           `Montant indicatif : ${total.replace(/\s/g, " ")}`,
           `Nom : ${lastName}`,
           `Prénom : ${firstName}`,
@@ -200,13 +210,9 @@ export function BookingForm({ property }: { property: Property }) {
         verso: backImage,
         signature,
       });
-      pdf.save("contrat-sejour-demonstration.pdf");
-      try {
-        await saveDemoBooking({ ...booking, contract: pdf.output("blob") });
-        setStatus("Le contrat a été téléchargé et la demande figure dans le tableau de bord de ce navigateur.");
-      } catch {
-        setStatus("Le contrat a été téléchargé. Le navigateur n’a pas pu enregistrer la demande dans le tableau de bord.");
-      }
+      await saveDemoBooking({ ...booking, contract: pdf.output("blob") });
+      setStatus("Demande enregistrée dans le tableau de bord de ce navigateur.");
+      setSubmitted(true);
     } catch {
       setStatus("Le contrat n’a pas pu être généré. Vérifie que les deux images s’ouvrent et réessaie.");
     } finally {
@@ -215,7 +221,7 @@ export function BookingForm({ property }: { property: Property }) {
   }
 
   return (
-    <form className="booking-form grid min-w-0 gap-5" onSubmit={download}>
+    <form className="booking-form grid min-w-0 gap-5" onSubmit={sendRequest}>
       {property.weekendPrice !== undefined && (
         <p className="text-sm text-muted-foreground">
           {property.price} MAD par nuit du lundi au vendredi · {property.weekendPrice} MAD le samedi et le dimanche
@@ -226,7 +232,7 @@ export function BookingForm({ property }: { property: Property }) {
         <label className="grid gap-2 text-sm">Départ<Input type="date" required min={arrival || today} value={departure} onChange={(event) => setDeparture(event.target.value)} /></label>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="grid gap-2 text-sm">Voyageurs<Input name="guests" type="number" min={1} max={property.guests} defaultValue={1} required /></label>
+        <label className="grid gap-2 text-sm">Voyageurs<Input name="guests" type="number" min={1} max={maxGuests} defaultValue={1} onChange={(event) => setGuestCount(event.currentTarget.valueAsNumber)} required /></label>
         <output className="self-end pb-2 text-sm" aria-live="polite">{total ? `${nights} ${nights === 1 ? 'nuit' : 'nuits'} · ${total}` : `${money.format(property.price)} / nuit`}</output>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -236,9 +242,20 @@ export function BookingForm({ property }: { property: Property }) {
         <label className="grid gap-2 text-sm">Adresse e-mail<Input name="email" type="email" autoComplete="email" required maxLength={254} placeholder="yasmine.elamrani@example.com" /></label>
         {!live && <p className="text-sm text-muted-foreground sm:col-span-2">Utilise des coordonnées fictives pour cette démonstration.</p>}
       </div>
+      {guestCount > 1 && (
+        <fieldset className="grid gap-3 rounded-lg border p-3">
+          <legend className="px-1 text-sm font-semibold">Voyageurs supplémentaires</legend>
+          {Array.from({ length: Math.min(guestCount, maxGuests) - 1 }, (_, index) => (
+            <label className="grid gap-2 text-sm" key={index}>
+              Nom complet du voyageur {index + 2}
+              <Input name="companion" required maxLength={100} />
+            </label>
+          ))}
+        </fieldset>
+      )}
       <fieldset className="grid min-w-0 gap-2 rounded-lg border p-3">
         <legend className="px-1 text-sm font-semibold">Pièce d’identité</legend>
-        <p className="text-sm text-muted-foreground">{live ? "Les images seront incluses au contrat, accessible à la conciergerie dans son espace administrateur." : "Utilise deux images fictives. Elles seront intégrées au contrat PDF téléchargé sur cet appareil."}</p>
+        <p className="text-sm text-muted-foreground">{live ? "Les images seront incluses au contrat, accessible à la conciergerie dans son espace administrateur." : "Utilise deux images fictives. Elles seront intégrées au contrat accessible dans le tableau de bord de ce navigateur."}</p>
         <p className="text-sm text-muted-foreground">JPEG ou PNG, 5 Mo maximum par image.</p>
         <div className="grid gap-3 sm:grid-cols-2">
           <IdentityPhoto side="Recto" />
@@ -247,13 +264,13 @@ export function BookingForm({ property }: { property: Property }) {
       </fieldset>
       <fieldset className="grid min-w-0 gap-3 rounded-lg border p-3">
         <legend className="px-1 text-sm font-semibold">Conditions et signature</legend>
-        <p className="text-sm text-muted-foreground">{live ? "Envoie ta demande de séjour après avoir lu le règlement. La confirmation viendra après vérification." : demoTerms}</p>
+        <p className="text-sm text-muted-foreground">{live ? "Envoie ta demande de séjour après avoir lu le contrat et le règlement. La confirmation viendra après vérification." : demoTerms}</p>
         <div className="grid gap-2">
           <a href="./reglement.html" target="_blank" rel="noopener" className="text-sm font-semibold text-primary underline underline-offset-4">
-            Lire le règlement du logement
+            Lire les conditions de location et le règlement
           </a>
           <label className="flex items-start gap-2 text-sm">
-            <input className="mt-1" type="checkbox" required />J’accepte le règlement du logement.
+            <input className="mt-1" type="checkbox" required />Lu et approuvé. J’accepte les conditions de location et le règlement intérieur.
           </label>
         </div>
         <p id="signature-instructions" className="text-sm">Signe avec ton doigt, un stylet ou la souris.</p>
@@ -268,7 +285,7 @@ export function BookingForm({ property }: { property: Property }) {
           setSigned(false);
         }}>Effacer la signature</Button>
       </fieldset>
-      <Button disabled={generating || submitted} type="submit">{generating ? "Génération du PDF…" : live ? "Envoyer la demande et télécharger le contrat" : "Télécharger le contrat PDF"}</Button>
+      <Button disabled={generating || submitted} type="submit">{generating ? "Envoi en cours…" : "Envoyer la demande"}</Button>
       {status && <p role="status" className="text-sm">{status}</p>}
     </form>
   );
