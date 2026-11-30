@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
+import CasePhotos from "./CasePhotos";
 import { Button } from "@/components/ui/button";
 import { CalendarDays, Download, FileText, Inbox, Search, Wallet } from "lucide-react";
 import { bookingsChanged, downloadDemoContract, listDemoBookings, saveDemoBooking, type BookingStatus } from "@/lib/demo-bookings";
 import { downloadLiveContract, listLiveBookings, updateLiveStatus, type LiveBooking } from "@/lib/live-bookings";
+import { supabase } from "@/lib/supabase";
 import "./BookingDashboard.css";
 
 const statusNames: Record<BookingStatus, string> = {
@@ -20,6 +22,7 @@ export default function BookingDashboard({ live = false }: { live?: boolean }) {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<BookingStatus | "all">("all");
   const [selectedId, setSelectedId] = useState("");
+  const [preview, setPreview] = useState<{ id: string; url: string } | null>(null);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -67,6 +70,15 @@ export default function BookingDashboard({ live = false }: { live?: boolean }) {
     { label: "Contrats reçus", value: contractCount, Icon: FileText },
     { label: "Montant confirmé", value: money.format(confirmed.reduce((sum, booking) => sum + booking.amount, 0)), Icon: Wallet },
   ];
+
+  async function prepareContract(booking: LiveBooking) {
+    if (!supabase || !booking.contractPath) return;
+    setPreview(null);
+    setMessage("");
+    const { data, error } = await supabase.storage.from("rental-agreements").createSignedUrl(booking.contractPath, 120);
+    if (error || !data) setMessage("Impossible d’ouvrir le contrat signé.");
+    else setPreview({ id: booking.id, url: data.signedUrl });
+  }
 
   async function updateStatus(booking: LiveBooking, nextStatus: BookingStatus) {
     setSaving(true);
@@ -157,10 +169,15 @@ export default function BookingDashboard({ live = false }: { live?: boolean }) {
                     {Object.entries(statusNames).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                   </select>
                 </label>
+                <div className="flex flex-wrap gap-2">
                 {(selected.contract || selected.contractPath) && <Button type="button" onClick={() => {
                   if (live) void downloadLiveContract(selected).catch(() => setMessage("Le contrat n’a pas pu être téléchargé."));
                   else downloadDemoContract(selected);
                 }}><Download aria-hidden="true" /> Télécharger le contrat signé</Button>}
+                {live && selected.contractPath && <Button type="button" variant="outline" onClick={() => void prepareContract(selected)}>Préparer l’aperçu du contrat</Button>}
+                {preview?.id === selected.id && <Button asChild variant="outline"><a href={preview.url} target="_blank" rel="noreferrer">Ouvrir le contrat signé</a></Button>}
+                </div>
+                {live && <CasePhotos key={selected.id} kind="reservations" id={selected.id} />}
               </>
             ) : <p>Sélectionnez une demande pour consulter ses détails et son contrat.</p>}
           </section>

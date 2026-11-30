@@ -29,7 +29,7 @@ export async function readContractPhoto(file: File): Promise<ContractImage> {
 }
 
 export function createBookingContract({
-  bookingId, details, signedAt, recto, verso, signature, live = false, propertyAddress,
+  bookingId, details, signedAt, recto, verso, signature, live = false, propertyAddress, companions = [],
 }: {
   bookingId: string;
   details: string[];
@@ -39,6 +39,7 @@ export function createBookingContract({
   signature: string | Uint8Array;
   live?: boolean;
   propertyAddress?: string;
+  companions?: string[];
 }) {
   const pdf = new jsPDF();
   pdf.setProperties({ title: live ? "Contrat de séjour" : "Contrat de séjour — Démonstration" });
@@ -58,12 +59,12 @@ export function createBookingContract({
   pdf.text("Contrat de séjour", 18, 44);
   pdf.setFontSize(10);
   pdf.setFont("helvetica", "normal");
-  pdf.text(live ? "DEMANDE SOUMISE À CONFIRMATION" : "DÉMONSTRATION", 18, 51);
+  if (!live) pdf.text("DÉMONSTRATION", 18, 51);
   pdf.setTextColor("#79412e");
-  pdf.text(`Réf. ${reference} · ${date}`, 18, 57);
+  pdf.text(`Réf. ${reference} · ${date}`, 18, live ? 51 : 57);
   pdf.setTextColor("#29201a");
 
-  let y = 65;
+  let y = live ? 59 : 65;
   function writeParagraph(text: string, size: number, bold = false) {
     pdf.setFont("helvetica", bold ? "bold" : "normal");
     pdf.setFontSize(size);
@@ -82,8 +83,15 @@ export function createBookingContract({
   const bookingDetails = [...details];
   if (propertyAddress) bookingDetails.splice(1, 0, `Adresse du logement : ${propertyAddress}`);
   writeParagraph(bookingDetails.join("\n"), 10);
-  y += 3;
-  writeParagraph(live ? "Le séjour est confirmé après validation du logement par la conciergerie." : demoTerms, 10);
+  if (companions.length) {
+    y += 3;
+    writeParagraph("Voyageurs supplémentaires", 11, true);
+    writeParagraph(companions.map((name, index) => `Voyageur ${index + 2} : ${name}`).join("\n"), 10);
+  }
+  if (!live) {
+    y += 3;
+    writeParagraph(demoTerms, 10);
+  }
   y += 5;
   for (const [title, clauses] of [
     ["Conditions de location temporaire", rentalTerms],

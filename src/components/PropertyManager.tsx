@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { mainStayPhotos } from "@/lib/main-stay-photos";
 import { rentalPhotoUrl, supabase, type RentalProperty } from "@/lib/supabase";
 
 const acceptedTypes: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
@@ -9,6 +10,7 @@ export default function PropertyManager() {
   const [properties, setProperties] = useState<RentalProperty[]>([]);
   const [selected, setSelected] = useState<RentalProperty | null>();
   const [photos, setPhotos] = useState<string[]>([]);
+  const [showDefault, setShowDefault] = useState(true);
   const [version, setVersion] = useState(0);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
@@ -26,6 +28,7 @@ export default function PropertyManager() {
   function edit(property: RentalProperty | null | undefined) {
     setSelected(property);
     setPhotos(property?.photos ?? []);
+    setShowDefault(property?.show_default_gallery !== false);
     setMessage("");
     setVersion((value) => value + 1);
   }
@@ -62,6 +65,7 @@ export default function PropertyManager() {
         max_guests: Number(form.get("guests")),
         published: form.has("published"),
         photos: [...photos, ...added],
+        ...(selected?.featured ? { show_default_gallery: showDefault } : {}),
         updated_at: new Date().toISOString(),
       };
       const request = selected
@@ -117,13 +121,37 @@ export default function PropertyManager() {
             <label className="grid gap-1">Prix week-end (MAD)<Input name="weekend" type="number" min="1" max="999999" step="0.01" defaultValue={selected?.weekend_price_mad ?? ""} /></label>
           </div>
           <label className="grid gap-1">Capacité<Input name="guests" type="number" min="1" max="100" required defaultValue={selected?.max_guests ?? 2} /></label>
-          {photos.length > 0 && <ul className="grid grid-cols-2 gap-2">
-            {photos.map((path, index) => <li key={path}>
-              <img src={rentalPhotoUrl(path)} alt={`Photo ${index + 1}`} className="h-24 w-full rounded object-cover" />
-              <Button type="button" variant="outline" size="sm" disabled={saving} onClick={() => setPhotos((items) => items.filter((item) => item !== path))}>Retirer</Button>
-            </li>)}
-          </ul>}
-          <label className="grid gap-1">Ajouter des photos<Input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple /></label>
+          <fieldset className="grid gap-3 rounded-lg border p-3">
+            <legend className="px-1 font-semibold">Galerie du logement</legend>
+            {photos.length > 0 && <ul className="grid grid-cols-2 gap-3">
+              {photos.map((path, index) => <li key={path} className="grid min-w-0 gap-2">
+                <a href={rentalPhotoUrl(path)} target="_blank" rel="noreferrer">
+                  <img src={rentalPhotoUrl(path)} alt={`Voir la photo ${index + 1} en grand`} loading="lazy" className="h-24 w-full rounded object-cover" />
+                </a>
+                {index === 0 ? <span className="text-sm font-semibold">Photo de couverture</span> : (
+                  <Button type="button" variant="outline" size="sm" className="whitespace-normal" disabled={saving}
+                    onClick={() => setPhotos((items) => [path, ...items.filter((item) => item !== path)])}>Mettre en couverture</Button>
+                )}
+                <Button type="button" variant="ghost" size="sm" disabled={saving} aria-label={`Retirer la photo ${index + 1}`}
+                  onClick={() => setPhotos((items) => items.filter((item) => item !== path))}>Retirer</Button>
+              </li>)}
+            </ul>}
+            {selected?.featured && (
+              <>
+                <label className="flex items-start gap-2">
+                  <input type="checkbox" className="mt-1" checked={showDefault} disabled={saving} onChange={(event) => setShowDefault(event.target.checked)} />
+                  Utiliser la galerie d’origine quand aucune photo n’est ajoutée
+                </label>
+                {showDefault && !photos.length && <ul className="grid grid-cols-3 gap-2">
+                  {mainStayPhotos.map(({ label, src, thumb }) => <li key={label}>
+                    <a href={src} target="_blank" rel="noreferrer"><img src={thumb} alt={label} loading="lazy" className="h-20 w-full rounded object-cover" /></a>
+                  </li>)}
+                </ul>}
+              </>
+            )}
+            <label className="grid gap-1">Ajouter des photos<Input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={saving} /></label>
+            <p className="text-sm text-muted-foreground">Les ajouts, retraits et changements de couverture s’appliquent à l’enregistrement.</p>
+          </fieldset>
           <label className="flex gap-2"><input type="checkbox" name="published" defaultChecked={selected?.published} /> Publier sur le site</label>
           <div className="flex flex-wrap gap-2">
             <Button disabled={saving}>{saving ? "Enregistrement…" : selected ? "Enregistrer les modifications" : "Créer le logement"}</Button>

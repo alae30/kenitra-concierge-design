@@ -8,42 +8,17 @@ import ConciergeInquiry from "@/components/ConciergeInquiry";
 import PropertiesSection from "@/components/PropertiesSection";
 import SiteHeader, { pages } from "@/components/SiteHeader";
 import studio from "@/assets/stays/studio.webp";
-import studioThumb from "@/assets/stays/studio-mini.webp";
-import salleEau from "@/assets/stays/salle-eau.webp";
-import salleEauThumb from "@/assets/stays/salle-eau-mini.webp";
-import coinSalon from "@/assets/stays/coin-salon.webp";
-import coinSalonThumb from "@/assets/stays/coin-salon-mini.webp";
-import evier from "@/assets/stays/evier.webp";
-import evierThumb from "@/assets/stays/evier-mini.webp";
-import coinCafe from "@/assets/stays/coin-cafe.webp";
-import coinCafeThumb from "@/assets/stays/coin-cafe-mini.webp";
-import cuisine from "@/assets/stays/cuisine.webp";
-import cuisineThumb from "@/assets/stays/cuisine-mini.webp";
-import cuisineSuspensions from "@/assets/stays/cuisine-suspensions.webp";
-import cuisineSuspensionsThumb from "@/assets/stays/cuisine-suspensions-mini.webp";
-import coinTele from "@/assets/stays/coin-tele.webp";
-import coinTeleThumb from "@/assets/stays/coin-tele-mini.webp";
-import chambre from "@/assets/stays/chambre.webp";
-import chambreThumb from "@/assets/stays/chambre-mini.webp";
+import { mainStayPhotos } from "@/lib/main-stay-photos";
 
 const AdminWorkspace = lazy(() => import("@/components/AdminWorkspace"));
 
-const mainStay = { title: "Center Warm Stay", price: 500, weekendPrice: 700, guests: 2 };
-const photos = [
-  { src: studio, thumb: studioThumb, label: "Vue du studio" },
-  { src: cuisine, thumb: cuisineThumb, label: "Cuisine" },
-  { src: chambre, thumb: chambreThumb, label: "Coin nuit" },
-  { src: salleEau, thumb: salleEauThumb, label: "Salle d’eau" },
-  { src: coinSalon, thumb: coinSalonThumb, label: "Coin salon" },
-  { src: evier, thumb: evierThumb, label: "Évier de cuisine" },
-  { src: coinCafe, thumb: coinCafeThumb, label: "Coin café" },
-  { src: cuisineSuspensions, thumb: cuisineSuspensionsThumb, label: "Vue d’ensemble de la cuisine" },
-  { src: coinTele, thumb: coinTeleThumb, label: "Coin télé" },
-];
-function Home() {
+const mainStay = { title: "Center Warm Stay", price: 500, weekendPrice: 700, guests: 4 };
+function Home({ rentals }: { rentals: RentalProperty[] | null }) {
+  const featured = rentals?.find((property) => property.featured);
+  const cover = featured?.photos[0] ? rentalPhotoUrl(featured.photos[0]) : featured?.show_default_gallery === false ? null : studio;
   return (
     <>
-      <section className="home-hero">
+      <section className={cover ? "home-hero" : "home-hero home-hero-text"}>
         <div className="hero-copy">
           <p className="hero-location"><MapPin size={16} aria-hidden="true" /> Centre-ville de Kénitra, Maroc</p>
           <h1>Un studio à Kénitra, <em>comme chez soi.</em></h1>
@@ -53,10 +28,10 @@ function Home() {
             <a className="hero-secondary" href="./logement.html">Voir le studio</a>
           </div>
         </div>
-        <figure className="hero-photo">
-          <img src={studio} fetchPriority="high" decoding="async" alt="Vue du studio Center Warm Stay depuis la cuisine" />
+        {cover && <figure className="hero-photo">
+          <img src={cover} fetchPriority="high" decoding="async" alt="Photo de couverture du logement Center Warm Stay à Kénitra" />
           <figcaption>Center Warm Stay, Kénitra</figcaption>
-        </figure>
+        </figure>}
       </section>
       <section className="home-links" aria-label="Réservation et conciergerie">
         <div>
@@ -89,7 +64,7 @@ function MainStay({ rentals }: { rentals: RentalProperty[] | null }) {
   const gallery = rental?.photos.length ? rental.photos.map((path, index) => {
     const src = rentalPhotoUrl(path);
     return { src, thumb: src, label: `Photo ${index + 1} du logement` };
-  }) : photos;
+  }) : rental?.show_default_gallery === false ? [] : mainStayPhotos;
   const currentIndex = selected < gallery.length ? selected : 0;
   const current = gallery[currentIndex];
 
@@ -106,6 +81,7 @@ function MainStay({ rentals }: { rentals: RentalProperty[] | null }) {
       </section>
       <div className="stay-detail">
         <div>
+          {current ? <>
           <figure className="detail-photo photo-frame">
             <div className="detail-photo-stage" onKeyDown={(event) => {
               if (gallery.length < 2 || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
@@ -150,6 +126,7 @@ function MainStay({ rentals }: { rentals: RentalProperty[] | null }) {
               </button>
             ))}
           </div>
+          </> : <p>Les photos de ce logement seront ajoutées prochainement.</p>}
         </div>
         <section id="reservation" className="booking-panel" aria-labelledby="booking-title">
           <p className="eyebrow">Réservation</p>
@@ -277,7 +254,7 @@ export default function App() {
   const page = pages.find(({ file }) => file === filename) ?? (rulesPage || dashboardPage ? undefined : pages[0]);
 
   useEffect(() => {
-    if (!supabase || (filename !== "logement.html" && filename !== "conciergerie.html")) return;
+    if (!supabase || !["index.html", "logement.html", "conciergerie.html"].includes(filename)) return;
     let active = true;
     void getPublishedProperties().then(
       (rows) => { if (active) setRentals(rows); },
@@ -290,7 +267,7 @@ export default function App() {
     <TooltipProvider>
       <SiteHeader currentPage={page?.file} />
       <main className="stay-shell">
-        {dashboardPage ? <Suspense fallback={<p>Chargement du tableau de bord…</p>}><AdminWorkspace /></Suspense> : rulesPage ? <HouseRules /> : page?.file === "logement.html" ? <MainStay rentals={rentals} /> : page?.file === "conciergerie.html" ? <Concierge rentals={rentals} /> : page?.file === "contact.html" ? <Contact /> : <Home />}
+        {dashboardPage ? <Suspense fallback={<p>Chargement du tableau de bord…</p>}><AdminWorkspace /></Suspense> : rulesPage ? <HouseRules /> : page?.file === "logement.html" ? <MainStay rentals={rentals} /> : page?.file === "conciergerie.html" ? <Concierge rentals={rentals} /> : page?.file === "contact.html" ? <Contact /> : <Home rentals={rentals} />}
       </main>
     </TooltipProvider>
   );

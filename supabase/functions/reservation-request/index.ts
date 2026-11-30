@@ -120,11 +120,11 @@ Deno.serve(async (request) => {
     };
     const signedAt = new Date();
     const pdf = createBookingContract({
+      companions,
       bookingId: id,
       propertyAddress: property.featured ? mainStayContractAddress : undefined,
       live: true,
       details: [property.title, `Dates : du ${arrival} au ${departure}`, `Voyageurs : ${guests}`, `Nombre de nuitées : ${nights}`,
-        ...companions.map((name, index) => `Voyageur ${index + 2} : ${name}`),
         `Montant du séjour : ${(amount / 100).toFixed(2)} MAD`, `Nom : ${lastName}`, `Prénom : ${firstName}`, `Téléphone : ${phone}`, `E-mail : ${email}`],
       signedAt,
       recto: photo(front), verso: photo(back), signature: signing,

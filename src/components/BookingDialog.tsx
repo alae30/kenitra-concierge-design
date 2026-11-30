@@ -192,13 +192,13 @@ export function BookingForm({ property }: { property: Property }) {
         return;
       }
       const pdf = createBookingContract({
+        companions,
         bookingId: booking.id,
         details: [
           property.title,
           `Nombre de nuitées : ${nights}`,
           `Dates : du ${arrival} au ${departure}`,
           `Voyageurs : ${guests}`,
-          ...companions.map((name, index) => `Voyageur ${index + 2} : ${name}`),
           `Montant indicatif : ${total.replace(/\s/g, " ")}`,
           `Nom : ${lastName}`,
           `Prénom : ${firstName}`,

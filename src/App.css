@@ -60,6 +60,7 @@ h1, h2, h3 { font-family: var(--display-font); }
   border-radius: 32px;
   background: var(--surface-sage);
 }
+.home-hero-text { grid-template-columns: 1fr; }
 .hero-location { display: flex; align-items: center; gap: 7px; font-size: .84rem; font-weight: 700; }
 .hero-location svg { flex-shrink: 0; color: hsl(var(--primary)); }
 .eyebrow { color: hsl(var(--primary)); font-size: .76rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }

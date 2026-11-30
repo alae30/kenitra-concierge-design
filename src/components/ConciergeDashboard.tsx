@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import CasePhotos from "./CasePhotos";
+import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/lib/supabase";
 
@@ -21,6 +23,8 @@ const dateFormat = new Intl.DateTimeFormat("fr-MA", {
 });
 
 export default function ConciergeDashboard() {
+  const [query, setQuery] = useState("");
+  const [openPhotos, setOpenPhotos] = useState<string | null>(null);
   const [inquiries, setInquiries] = useState<Inquiry[]>([]);
   const [filter, setFilter] = useState<InquiryStatus | "all">("all");
   const [revision, refresh] = useState(0);
@@ -60,12 +64,24 @@ export default function ConciergeDashboard() {
     }
   }
 
-  const visible = inquiries.filter((inquiry) => filter === "all" || inquiry.status === filter);
+  const term = query.trim().toLocaleLowerCase("fr");
+  const visible = inquiries.filter((inquiry) => (filter === "all" || inquiry.status === filter) &&
+    [inquiry.full_name, inquiry.email, inquiry.phone ?? "", inquiry.location, inquiry.property_type]
+      .some((value) => value.toLocaleLowerCase("fr").includes(term)));
 
   return (
     <section className="booking-panel" aria-labelledby="concierge-dashboard-title">
       <h2 id="concierge-dashboard-title">Demandes de conciergerie</h2>
+      <dl className="mb-4 grid grid-cols-3 gap-2">
+        {Object.entries(statuses).map(([value, label]) => <div className="rounded-md border p-2 sm:p-3" key={value}>
+          <dt className="text-sm text-muted-foreground">{label}</dt>
+          <dd className="text-xl font-semibold">{inquiries.filter((inquiry) => inquiry.status === value).length}</dd>
+        </div>)}
+      </dl>
       <div className="mb-4 flex flex-wrap items-end gap-3">
+        <label className="grid gap-1 text-sm">Rechercher
+          <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Nom, téléphone ou ville" />
+        </label>
         <label className="grid gap-1 text-sm">Filtrer par statut
           <select value={filter} onChange={(event) => setFilter(event.target.value as InquiryStatus | "all")} className="min-h-10 rounded-md border bg-card px-3">
             <option value="all">Toutes les demandes</option>
@@ -99,6 +115,12 @@ export default function ConciergeDashboard() {
                 {Object.entries(statuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
             </label>
+            <Button type="button" variant="outline" size="sm" className="mt-3"
+              aria-expanded={openPhotos === inquiry.id}
+              onClick={() => setOpenPhotos(openPhotos === inquiry.id ? null : inquiry.id)}>
+              {openPhotos === inquiry.id ? "Fermer les photos du dossier" : "Gérer les photos du dossier"}
+            </Button>
+            {openPhotos === inquiry.id && <CasePhotos kind="conciergerie" id={inquiry.id} />}
           </li>
         ))}
       </ul>

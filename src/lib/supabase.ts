@@ -19,6 +19,7 @@ export type RentalProperty = {
   max_guests: number;
   published: boolean;
   featured: boolean;
+  show_default_gallery?: boolean;
   updated_at: string;
 };
 
